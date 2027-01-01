@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Briefcase,
   CheckCircle2,
   Database,
+  LogIn,
+  LogOut,
   Moon,
   Plus,
   Sun,
 } from 'lucide-react';
 import {
+  DEFAULT_PORTALS,
   STATUS_MAP,
   type ApplicationStatus,
   type JobApplication,
@@ -18,14 +22,19 @@ import {
 } from './types/application';
 import {
   generateId,
-  loadState,
-  loadTheme,
   mergeUniquePortals,
-  saveApplications,
-  savePortals,
-  saveTheme,
   type ThemeMode,
 } from './lib/storage';
+import { auth, signInWithGoogle, signOutUser } from './lib/firebase';
+import {
+  batchDeleteApplications,
+  batchSaveApplications,
+  deleteApplicationDoc,
+  saveApplicationDoc,
+  saveUserPrefsDoc,
+  subscribeApplications,
+  subscribeUserPrefs,
+} from './lib/firestoreStore';
 import { createSampleApplications } from './lib/sampleData';
 import { daysUntil } from './lib/normalize';
 import { StatsStrip } from './components/StatsStrip';
@@ -38,13 +47,15 @@ import { ApplicationModal } from './components/ApplicationModal';
 import { DataToolsModal } from './components/DataToolsModal';
 
 export default function App() {
-  const initial = useMemo(() => loadState(), []);
-  const [applications, setApplications] = useState<JobApplication[]>(() =>
-    initial.hasInitialized ? initial.applications : createSampleApplications()
-  );
-  const [portals, setPortals] = useState<string[]>(initial.portals);
-  const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
-  const [isShowingSampleBanner, setIsShowingSampleBanner] = useState(!initial.hasInitialized);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [showOpenInBrowser, setShowOpenInBrowser] = useState(false);
+
+  const [applications, setApplications] = useState<JobApplication[]>([]);
+  const [portals, setPortals] = useState<string[]>([...DEFAULT_PORTALS]);
+  const [theme, setTheme] = useState<ThemeMode>('light');
+  const [syncLoading, setSyncLoading] = useState(false);
 
   // Filters & view state
   const [viewMode, setViewMode] = useState<ViewMode>('table');
@@ -66,18 +77,58 @@ export default function App() {
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Persist changes
+  // Auth listener & owner-scoped real-time subscriptions
   useEffect(() => {
-    saveApplications(applications);
-  }, [applications]);
+    let unsubApps: (() => void) | null = null;
+    let unsubPrefs: (() => void) | null = null;
 
-  useEffect(() => {
-    savePortals(portals);
-  }, [portals]);
+    const unsubAuth = onAuthStateChanged(auth, (nextUser) => {
+      unsubApps?.();
+      unsubPrefs?.();
+      unsubApps = null;
+      unsubPrefs = null;
+
+      setUser(nextUser);
+      setAuthReady(true);
+
+      if (!nextUser) {
+        setApplications([]);
+        setPortals([...DEFAULT_PORTALS]);
+        setSyncLoading(false);
+        return;
+      }
+
+      setAuthError(null);
+      setShowOpenInBrowser(false);
+      setSyncLoading(true);
+
+      unsubApps = subscribeApplications(
+        nextUser.uid,
+        (apps) => {
+          setApplications(apps);
+          setSyncLoading(false);
+        },
+        (err) => {
+          setSyncLoading(false);
+          setAuthError(`Could not sync applications: ${err.message}`);
+        }
+      );
+
+      unsubPrefs = subscribeUserPrefs(nextUser.uid, (prefs) => {
+        setPortals(mergeUniquePortals(DEFAULT_PORTALS, prefs.portals));
+        setTheme(prefs.theme);
+      });
+    });
+
+    return () => {
+      unsubApps?.();
+      unsubPrefs?.();
+      unsubAuth();
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    saveTheme(theme);
   }, [theme]);
 
   // Keyboard shortcuts: N = new application, / = search, Esc = close modals
@@ -93,6 +144,7 @@ export default function App() {
       if (e.key === 'Escape') {
         setModalOpen(false);
         setEditingApp(null);
+        setInitialCompanyName('');
         setDataModalOpen(false);
         return;
       }
@@ -105,6 +157,7 @@ export default function App() {
       } else if (e.key.toLowerCase() === 'n') {
         e.preventDefault();
         setEditingApp(null);
+        setInitialCompanyName('');
         setModalOpen(true);
       }
     }
@@ -116,7 +169,36 @@ export default function App() {
     setToast(msg);
     window.setTimeout(() => {
       setToast((prev) => (prev === msg ? null : prev));
-    }, 2600);
+    }, 2800);
+  }
+
+  async function ensureSignedIn(): Promise<User | null> {
+    if (auth.currentUser) return auth.currentUser;
+    try {
+      setAuthError(null);
+      const result = await signInWithGoogle();
+      return result.user;
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
+      if (
+        isEmbedded ||
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        code === 'auth/unauthorized-domain'
+      ) {
+        setShowOpenInBrowser(true);
+        setAuthError(
+          code === 'auth/unauthorized-domain'
+            ? 'This domain is still being authorized for Google Sign-In. Please reload in a minute or open in your browser.'
+            : 'Please allow the sign-in popup or open ApplyTrack in a new browser tab to sign in.'
+        );
+      } else {
+        setAuthError('Sign-in was canceled or failed. Please try again.');
+      }
+      return null;
+    }
   }
 
   // Normalized company application counts
@@ -209,66 +291,109 @@ export default function App() {
     companyCounts,
   ]);
 
-  function handleSaveApplication(
+  async function handleSaveApplication(
     data: Omit<JobApplication, 'id' | 'updatedAt' | 'history'>,
     existingId?: string
   ) {
-    const nowIso = new Date().toISOString();
-    setPortals((prev) => mergeUniquePortals(prev, [data.sourcePortal]));
+    const activeUser = await ensureSignedIn();
+    if (!activeUser) return;
 
-    if (existingId) {
-      setApplications((prev) =>
-        prev.map((app) => {
-          if (app.id !== existingId) return app;
-          const statusChanged = app.status !== data.status;
-          return {
-            ...app,
-            ...data,
-            updatedAt: nowIso,
-            history: statusChanged
-              ? [...app.history, { status: data.status, date: nowIso }]
-              : app.history,
-          };
-        })
-      );
-      showToast(`Updated ${data.companyName}`);
-    } else {
-      const newApp: JobApplication = {
-        ...data,
-        id: generateId(),
-        updatedAt: nowIso,
-        history: [{ status: data.status, date: nowIso, note: `Logged via ${data.sourcePortal}` }],
-      };
-      setApplications((prev) => [newApp, ...prev]);
-      showToast(`Saved ${data.companyName} — ${data.role}`);
+    const nowIso = new Date().toISOString();
+    const updatedPortals = mergeUniquePortals(portals, [data.sourcePortal]);
+    if (updatedPortals.length !== portals.length) {
+      setPortals(updatedPortals);
+      void saveUserPrefsDoc(activeUser.uid, updatedPortals, theme);
     }
-    setModalOpen(false);
-    setEditingApp(null);
-  }
 
-  function handleStatusChange(id: string, status: ApplicationStatus) {
-    const nowIso = new Date().toISOString();
-    setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id !== id || app.status === status) return app;
-        return {
-          ...app,
-          status,
+    try {
+      if (existingId) {
+        const prev = applications.find((a) => a.id === existingId);
+        const statusChanged = prev && prev.status !== data.status;
+        const nextApp: JobApplication = {
+          ...(prev || ({} as JobApplication)),
+          ...data,
+          id: existingId,
           updatedAt: nowIso,
-          history: [...app.history, { status, date: nowIso }],
+          history: prev
+            ? statusChanged
+              ? [...prev.history, { status: data.status, date: nowIso }]
+              : prev.history
+            : [{ status: data.status, date: nowIso }],
         };
-      })
-    );
-    showToast(`Status updated to ${STATUS_MAP[status].shortLabel}`);
+        await saveApplicationDoc(activeUser.uid, nextApp);
+        showToast(`Updated ${data.companyName}`);
+      } else {
+        const newApp: JobApplication = {
+          ...data,
+          id: generateId(),
+          updatedAt: nowIso,
+          history: [{ status: data.status, date: nowIso, note: `Logged via ${data.sourcePortal}` }],
+        };
+        await saveApplicationDoc(activeUser.uid, newApp);
+        showToast(`Saved ${data.companyName} — ${data.role}`);
+      }
+      setModalOpen(false);
+      setEditingApp(null);
+      setInitialCompanyName('');
+      setSearch('');
+    } catch {
+      showToast('Failed to save application. Please try again.');
+    }
   }
 
-  function handleDelete(app: JobApplication) {
-    setApplications((prev) => prev.filter((item) => item.id !== app.id));
-    showToast(`Removed ${app.companyName} — ${app.role}`);
+  async function handleStatusChange(id: string, status: ApplicationStatus) {
+    const activeUser = await ensureSignedIn();
+    if (!activeUser) return;
+    const prev = applications.find((a) => a.id === id);
+    if (!prev || prev.status === status) return;
+    const nowIso = new Date().toISOString();
+    const updated: JobApplication = {
+      ...prev,
+      status,
+      updatedAt: nowIso,
+      history: [...prev.history, { status, date: nowIso }],
+    };
+    try {
+      await saveApplicationDoc(activeUser.uid, updated);
+      showToast(`Status updated to ${STATUS_MAP[status].shortLabel}`);
+    } catch {
+      showToast('Failed to update status.');
+    }
   }
 
-  function handleAddPortal(portal: string) {
-    setPortals((prev) => mergeUniquePortals(prev, [portal]));
+  async function handleDelete(app: JobApplication) {
+    const activeUser = await ensureSignedIn();
+    if (!activeUser) return;
+    try {
+      await deleteApplicationDoc(app.id);
+      showToast(`Removed ${app.companyName} — ${app.role}`);
+    } catch {
+      showToast('Failed to delete application.');
+    }
+  }
+
+  async function handleAddPortal(portal: string) {
+    const nextPortals = mergeUniquePortals(portals, [portal]);
+    setPortals(nextPortals);
+    if (user) {
+      try {
+        await saveUserPrefsDoc(user.uid, nextPortals, theme);
+      } catch {
+        // Error already logged
+      }
+    }
+  }
+
+  async function handleToggleTheme() {
+    const nextTheme: ThemeMode = theme === 'light' ? 'dark' : 'light';
+    setTheme(nextTheme);
+    if (user) {
+      try {
+        await saveUserPrefsDoc(user.uid, portals, nextTheme);
+      } catch {
+        // Error already logged
+      }
+    }
   }
 
   function handleClearFilters() {
@@ -281,25 +406,47 @@ export default function App() {
     setDeadlinesOnly(false);
   }
 
-  function handleImport(newApps: JobApplication[], newPortals: string[]) {
-    if (newPortals.length > 0) setPortals((prev) => mergeUniquePortals(prev, newPortals));
-    setApplications((prev) => [...newApps, ...prev]);
-    setIsShowingSampleBanner(false);
-    showToast(`Imported ${newApps.length} application${newApps.length === 1 ? '' : 's'}`);
+  async function handleImport(newApps: JobApplication[], newPortals: string[]) {
+    const activeUser = await ensureSignedIn();
+    if (!activeUser) return;
+    try {
+      if (newPortals.length > 0) {
+        const merged = mergeUniquePortals(portals, newPortals);
+        setPortals(merged);
+        await saveUserPrefsDoc(activeUser.uid, merged, theme);
+      }
+      await batchSaveApplications(activeUser.uid, newApps);
+      showToast(`Imported ${newApps.length} application${newApps.length === 1 ? '' : 's'}`);
+    } catch {
+      showToast('Import failed. Please try again.');
+    }
   }
 
-  function handleLoadSample() {
-    setApplications(createSampleApplications());
-    setIsShowingSampleBanner(true);
-    showToast('Loaded sample applications');
+  async function handleLoadSample() {
+    const activeUser = await ensureSignedIn();
+    if (!activeUser) return;
+    try {
+      await batchSaveApplications(activeUser.uid, createSampleApplications());
+      showToast('Loaded sample applications to your account');
+    } catch {
+      showToast('Could not load sample data.');
+    }
   }
 
-  function handleClearAll() {
-    setApplications([]);
-    setIsShowingSampleBanner(false);
-    handleClearFilters();
-    showToast('Cleared all applications');
+  async function handleClearAll() {
+    const activeUser = await ensureSignedIn();
+    if (!activeUser) return;
+    try {
+      await batchDeleteApplications(applications.map((a) => a.id));
+      handleClearFilters();
+      showToast('Cleared all applications');
+    } catch {
+      showToast('Could not clear applications.');
+    }
   }
+
+  const standaloneUrl = typeof window !== 'undefined' ? window.location.href : '/';
+  const userInitial = (user?.displayName || user?.email || 'U').slice(0, 1).toUpperCase();
 
   return (
     <div className="app-shell">
@@ -329,18 +476,49 @@ export default function App() {
             <button
               type="button"
               className="btn btn-secondary btn-icon"
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              onClick={handleToggleTheme}
               aria-label="Toggle dark mode"
               title="Toggle light / dark theme"
             >
               {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
 
+            {user ? (
+              <div className="user-chip" title={user.email || user.displayName || 'Signed in'}>
+                {user.photoURL ? (
+                  <img src={user.photoURL} alt="" className="user-avatar" />
+                ) : (
+                  <span className="user-avatar">{userInitial}</span>
+                )}
+                <span>{user.displayName?.split(' ')[0] || 'Account'}</span>
+                <button
+                  type="button"
+                  className="icon-link"
+                  style={{ width: 22, height: 22 }}
+                  onClick={() => void signOutUser()}
+                  title="Sign out"
+                  aria-label="Sign out"
+                >
+                  <LogOut size={13} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => void ensureSignedIn()}
+              >
+                <LogIn size={14} />
+                <span>Sign in with Google</span>
+              </button>
+            )}
+
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => {
                 setEditingApp(null);
+                setInitialCompanyName('');
                 setModalOpen(true);
               }}
             >
@@ -353,22 +531,29 @@ export default function App() {
       </header>
 
       <main className="main-content">
-        {isShowingSampleBanner && (
+        {authError && (
+          <div className="auth-error-bar" role="alert">
+            <span>{authError}</span>
+            {showOpenInBrowser && (
+              <a href={standaloneUrl} target="_blank" rel="noopener noreferrer">
+                Open in Browser to Sign In
+              </a>
+            )}
+          </div>
+        )}
+
+        {authReady && !user && (
           <div className="notice-banner" role="status">
             <span>
-              <strong>Sample preview loaded</strong> — explore sorting, duplicate alerts (try adding{' '}
-              <em>Razorpay — SDE Intern</em>), Company grouping, and Insights. Saved automatically in your browser.
+              <strong>Sign in with Google</strong> to save your applications securely and sync automatically across your laptop and phone.
             </span>
             <div className="notice-actions">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleClearAll}>
-                Clear Samples &amp; Start Fresh
-              </button>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setIsShowingSampleBanner(false)}
+                className="btn btn-primary btn-sm"
+                onClick={() => void ensureSignedIn()}
               >
-                Dismiss
+                <LogIn size={13} /> Sign in with Google
               </button>
             </div>
           </div>
@@ -413,27 +598,46 @@ export default function App() {
           }}
         />
 
-        {viewMode === 'insights' ? (
+        {syncLoading ? (
+          <div className="table-card">
+            <div className="empty-state">
+              <h3>Loading your applications…</h3>
+              <p>Syncing your personal list from the cloud.</p>
+            </div>
+          </div>
+        ) : viewMode === 'insights' ? (
           <InsightsView applications={applications} />
         ) : filteredApps.length === 0 ? (
           <div className="table-card">
             <div className="empty-state">
               <h3>
-                {applications.length === 0
+                {!user
+                  ? 'Your personal application tracker is ready'
+                  : applications.length === 0
                   ? 'No applications tracked yet'
                   : search.trim()
                   ? `No record found for "${search.trim()}"`
                   : 'No matching applications'}
               </h3>
               <p>
-                {applications.length === 0
+                {!user
+                  ? 'Sign in with Google or click Quick Add (press N) to start saving your job applications across all portals.'
+                  : applications.length === 0
                   ? 'Click Quick Add (or press N) to log your first internship or fresher job application.'
                   : search.trim()
                   ? 'Looks like you have not applied yet — add it right now with the company name pre-filled.'
                   : 'Try adjusting your search or resetting the active filters.'}
               </p>
               <div className="data-actions-row" style={{ marginTop: 6 }}>
-                {applications.length === 0 ? (
+                {!user ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void ensureSignedIn()}
+                  >
+                    <LogIn size={14} /> Sign in with Google
+                  </button>
+                ) : applications.length === 0 ? (
                   <>
                     <button
                       type="button"
@@ -446,7 +650,7 @@ export default function App() {
                     >
                       <Plus size={14} /> Add First Application
                     </button>
-                    <button type="button" className="btn btn-secondary" onClick={handleLoadSample}>
+                    <button type="button" className="btn btn-secondary" onClick={() => void handleLoadSample()}>
                       Load Sample Data
                     </button>
                   </>
@@ -479,13 +683,13 @@ export default function App() {
             companyCounts={companyCounts}
             sortBy={sortBy}
             onSortChange={setSortBy}
-            onStatusChange={handleStatusChange}
+            onStatusChange={(id, status) => void handleStatusChange(id, status)}
             onEdit={(app) => {
               setEditingApp(app);
               setInitialCompanyName('');
               setModalOpen(true);
             }}
-            onDelete={handleDelete}
+            onDelete={(app) => void handleDelete(app)}
             onFilterCompany={(companyName) => {
               setSearch(companyName);
               setViewMode('table');
@@ -494,19 +698,19 @@ export default function App() {
         ) : viewMode === 'company' ? (
           <CompanyView
             applications={filteredApps}
-            onStatusChange={handleStatusChange}
+            onStatusChange={(id, status) => void handleStatusChange(id, status)}
             onEdit={(app) => {
               setEditingApp(app);
               setInitialCompanyName('');
               setModalOpen(true);
             }}
-            onDelete={handleDelete}
+            onDelete={(app) => void handleDelete(app)}
           />
         ) : (
           <KanbanView
             applications={filteredApps}
             companyCounts={companyCounts}
-            onStatusChange={handleStatusChange}
+            onStatusChange={(id, status) => void handleStatusChange(id, status)}
             onEdit={(app) => {
               setEditingApp(app);
               setInitialCompanyName('');
@@ -522,11 +726,8 @@ export default function App() {
           initialCompanyName={initialCompanyName}
           applications={applications}
           portals={portals}
-          onAddPortal={handleAddPortal}
-          onSave={(data, existingId) => {
-            handleSaveApplication(data, existingId);
-            setInitialCompanyName('');
-          }}
+          onAddPortal={(p) => void handleAddPortal(p)}
+          onSave={(data, existingId) => void handleSaveApplication(data, existingId)}
           onClose={() => {
             setModalOpen(false);
             setEditingApp(null);
@@ -539,9 +740,9 @@ export default function App() {
         <DataToolsModal
           applications={applications}
           portals={portals}
-          onImport={handleImport}
-          onLoadSample={handleLoadSample}
-          onClearAll={handleClearAll}
+          onImport={(apps, newPortals) => void handleImport(apps, newPortals)}
+          onLoadSample={() => void handleLoadSample()}
+          onClearAll={() => void handleClearAll()}
           onClose={() => setDataModalOpen(false)}
         />
       )}

@@ -1,0 +1,54 @@
+{
+  "entities": {
+    "Application": {
+      "title": "JobApplication",
+      "description": "A tracked internship or fresher job application owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner (immutable)." },
+        "companyName": { "type": "string", "description": "Company display name (1-200 chars)." },
+        "companyKey": { "type": "string", "description": "Normalized company key for duplicate detection (1-200 chars)." },
+        "role": { "type": "string", "description": "Job or internship role title (1-200 chars)." },
+        "jobType": { "type": "string", "enum": ["internship", "fresher", "ppo", "apprenticeship"] },
+        "workMode": { "type": "string", "enum": ["remote", "hybrid", "onsite"] },
+        "location": { "type": "string", "description": "Optional city/location (<= 200 chars)." },
+        "compensation": { "type": "string", "description": "Optional stipend or CTC (<= 120 chars)." },
+        "sourcePortal": { "type": "string", "description": "Aggregator or portal name (1-100 chars)." },
+        "portalUrl": { "type": "string", "description": "Optional URL on aggregator portal (<= 2048 chars)." },
+        "companyUrl": { "type": "string", "description": "Optional direct company career URL (<= 2048 chars)." },
+        "status": { "type": "string", "enum": ["saved", "applied", "oa", "interview", "offer", "rejected", "withdrawn", "ghosted"] },
+        "appliedDate": { "type": "string", "description": "YYYY-MM-DD date string." },
+        "appliedTime": { "type": "string", "description": "Optional HH:MM 24-hour local time string." },
+        "deadline": { "type": "string", "description": "Optional YYYY-MM-DD deadline string." },
+        "resumeVersion": { "type": "string", "description": "Optional resume filename/label (<= 120 chars)." },
+        "referral": { "type": "string", "description": "Optional referral name (<= 120 chars)." },
+        "notes": { "type": "string", "description": "Optional notes (<= 4000 chars)." },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of last update (<= 40 chars)." },
+        "history": { "type": "array", "description": "Status transition history entries (<= 100 items)." }
+      },
+      "required": ["ownerId", "companyName", "companyKey", "role", "jobType", "workMode", "sourcePortal", "status", "appliedDate", "updatedAt", "history"]
+    },
+    "UserPrefs": {
+      "title": "UserPreferences",
+      "description": "Per-user custom portal list and theme preference.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner (immutable)." },
+        "portals": { "type": "array", "description": "Custom and default source portals (<= 60 strings)." },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of last update (<= 40 chars)." }
+      },
+      "required": ["ownerId", "portals", "theme", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/applications/{appId}": {
+      "schema": { "$ref": "#/entities/Application" },
+      "description": "Flat top-level collection of job applications scoped strictly to ownerId."
+    },
+    "/user_prefs/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrefs" },
+      "description": "Private user preferences (custom portals and theme) keyed by Auth UID."
+    }
+  }
+}

@@ -1,0 +1,35 @@
+/* Shared config for ApplyTrack Chrome Extension */
+const APPLYTRACK_CONFIG = {
+  APP_URL: 'https://applytrack-132463762444.asia-east1.run.app',
+  AUTH_ORIGINS: [
+    'https://applytrack-132463762444.asia-east1.run.app',
+    'https://applytrack-nch4muwkea-de.a.run.app',
+  ],
+  PROJECT_ID: 'earnest-song-13zd3',
+  DATABASE_ID: 'applytrack-db',
+  API_KEY: 'AIzaSyA-9-EaDZ47RDkCvJaSsIdiw4-dwEXyEQ4',
+  DEFAULT_PORTALS: [
+    'Hiredoor',
+    'CareerLift',
+    'FreshersHunt',
+    'Internshala',
+    'Unstop',
+    'Wellfound',
+    'LinkedIn',
+    'Naukri',
+    'Direct Career Site',
+    'Other',
+  ],
+  PORTAL_DOMAINS: [
+    { match: 'hiredoor', name: 'Hiredoor' },
+    { match: 'careerlift', name: 'CareerLift' },
+    { match: 'freshershunt', name: 'FreshersHunt' },
+    { match: 'internshala', name: 'Internshala' },
+    { match: 'unstop', name: 'Unstop' },
+    { match: 'dare2compete', name: 'Unstop' },
+    { match: 'wellfound', name: 'Wellfound' },
+    { match: 'angel.co', name: 'Wellfound' },
+    { match: 'linkedin.com', name: 'LinkedIn' },
+    { match: 'naukri.com', name: 'Naukri' },
+  ],
+};

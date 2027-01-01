@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyTrack — Floating Job Tracker",
+  "version": "1.1.0",
+  "description": "Movable floating widget over every website to check duplicates and save internship & fresher job applications directly to your ApplyTrack cloud database.",
+  "permissions": ["storage", "commands", "activeTab"],
+  "host_permissions": [
+    "https://firestore.googleapis.com/*",
+    "https://securetoken.googleapis.com/*",
+    "https://applytrack-132463762444.asia-east1.run.app/*",
+    "https://applytrack-nch4muwkea-de.a.run.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Toggle ApplyTrack Floating Widget (Alt+A)",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "commands": {
+    "toggle-widget": {
+      "suggested_key": {
+        "default": "Alt+A",
+        "mac": "Alt+A"
+      },
+      "description": "Open or collapse the ApplyTrack floating widget"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["config.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

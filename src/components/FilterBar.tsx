@@ -96,6 +96,12 @@ export function FilterBar({
             placeholder="Search company, role, portal, notes… (press /)"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && search.trim()) {
+                e.preventDefault();
+                onQuickApplyFromSearch(search.trim());
+              }
+            }}
           />
           {search && (
             <button

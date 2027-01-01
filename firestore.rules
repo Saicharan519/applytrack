@@ -1,0 +1,132 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection applications (ID: auto/uuid) ->
+//     ownerId: string (required, immutable, == request.auth.uid)
+//     companyName: string (required, 1..200)
+//     companyKey: string (required, 1..200)
+//     role: string (required, 1..200)
+//     jobType: string (required, enum: internship|fresher|ppo|apprenticeship)
+//     workMode: string (required, enum: remote|hybrid|onsite)
+//     sourcePortal: string (required, 1..100)
+//     status: string (required, enum: saved|applied|oa|interview|offer|rejected|withdrawn|ghosted)
+//     appliedDate: string (required, YYYY-MM-DD, size 10)
+//     updatedAt: string (required, 1..40)
+//     history: list (required, size <= 100)
+//     location: string (optional, <= 200)
+//     compensation: string (optional, <= 120)
+//     portalUrl: string (optional, <= 2048)
+//     companyUrl: string (optional, <= 2048)
+//     appliedTime: string (optional, HH:MM, <= 10)
+//     deadline: string (optional, YYYY-MM-DD, <= 10)
+//     resumeVersion: string (optional, <= 120)
+//     referral: string (optional, <= 120)
+//     notes: string (optional, <= 4000)
+//
+//   Collection user_prefs (ID: Firebase Auth UID) ->
+//     ownerId: string (required, immutable, == userId)
+//     portals: list (required, size <= 60)
+//     theme: string (required, enum: light|dark)
+//     updatedAt: string (required, 1..40)
+//
+// Access Matrix:
+//   applications/{appId} ->
+//     get, list: owner only (resource.data.ownerId == request.auth.uid)
+//     create: signed-in owner (request.resource.data.ownerId == request.auth.uid) + schema validation
+//     update: owner only + ownerId immutable + schema validation
+//     delete: owner only
+//   user_prefs/{userId} ->
+//     get, delete: owner only (request.auth.uid == userId)
+//     list: denied
+//     create: owner only + ownerId == userId + schema validation
+//     update: owner only + ownerId immutable + schema validation
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptDateStr(data, key) {
+      return !(key in data) || (data[key] is string && data[key].size() <= 10 && data[key].matches("^\\d{4}-\\d{2}-\\d{2}$"));
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll([
+          'ownerId', 'companyName', 'companyKey', 'role',
+          'jobType', 'workMode', 'sourcePortal', 'status',
+          'appliedDate', 'updatedAt', 'history'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'companyName', 'companyKey', 'role',
+          'jobType', 'workMode', 'location', 'compensation',
+          'sourcePortal', 'portalUrl', 'companyUrl', 'status',
+          'appliedDate', 'appliedTime', 'deadline', 'resumeVersion',
+          'referral', 'notes', 'updatedAt', 'history'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 200
+        && data.companyKey is string && data.companyKey.size() >= 1 && data.companyKey.size() <= 200
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 200
+        && data.jobType in ['internship', 'fresher', 'ppo', 'apprenticeship']
+        && data.workMode in ['remote', 'hybrid', 'onsite']
+        && data.sourcePortal is string && data.sourcePortal.size() >= 1 && data.sourcePortal.size() <= 100
+        && data.status in ['saved', 'applied', 'oa', 'interview', 'offer', 'rejected', 'withdrawn', 'ghosted']
+        && data.appliedDate is string && data.appliedDate.size() == 10 && data.appliedDate.matches("^\\d{4}-\\d{2}-\\d{2}$")
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40
+        && data.history is list && data.history.size() <= 100
+        && isOptString(data, 'location', 200)
+        && isOptString(data, 'compensation', 120)
+        && isOptString(data, 'portalUrl', 2048)
+        && isOptString(data, 'companyUrl', 2048)
+        && isOptString(data, 'appliedTime', 10)
+        && isOptDateStr(data, 'deadline')
+        && isOptString(data, 'resumeVersion', 120)
+        && isOptString(data, 'referral', 120)
+        && isOptString(data, 'notes', 4000);
+    }
+
+    function isValidUserPrefs(data) {
+      return data.keys().hasAll(['ownerId', 'portals', 'theme', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'portals', 'theme', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.portals is list && data.portals.size() <= 60
+        && data.theme in ['light', 'dark']
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40;
+    }
+
+    match /applications/{appId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidApplication(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidApplication(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /user_prefs/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.ownerId == userId
+        && isValidUserPrefs(request.resource.data);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidUserPrefs(request.resource.data);
+    }
+  }
+}
