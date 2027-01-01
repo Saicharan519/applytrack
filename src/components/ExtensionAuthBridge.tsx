@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Briefcase, CheckCircle2, LogIn } from 'lucide-react';
+import { CheckCircle2, LogIn } from 'lucide-react';
+import appIcon from '../assets/icon128.png';
 import { auth, signInWithGoogle } from '../lib/firebase';
 
 export function ExtensionAuthBridge() {
@@ -80,7 +81,7 @@ export function ExtensionAuthBridge() {
         style={{ maxWidth: 420, padding: 24, gap: 14, textAlign: 'center', alignItems: 'center' }}
       >
         <div className="brand-mark" style={{ width: 44, height: 44 }}>
-          <Briefcase size={22} />
+          <img src={appIcon} alt="ApplyTrack" />
         </div>
         <h2 style={{ margin: 0, fontSize: 18 }}>Connect ApplyTrack Extension</h2>
 

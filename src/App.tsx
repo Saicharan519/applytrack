@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
-  Briefcase,
   CheckCircle2,
   Database,
   LogIn,
@@ -10,6 +9,7 @@ import {
   Plus,
   Sun,
 } from 'lucide-react';
+import appIcon from './assets/icon128.png';
 import {
   DEFAULT_PORTALS,
   STATUS_MAP,
@@ -454,7 +454,7 @@ export default function App() {
         <div className="header-inner">
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">
-              <Briefcase size={18} />
+              <img src={appIcon} alt="ApplyTrack" />
             </div>
             <div className="brand-text">
               <h1>ApplyTrack</h1>
