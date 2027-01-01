@@ -147,12 +147,14 @@ export function createSampleApplications(): JobApplication[] {
     },
   ];
 
-  return raw.map((item) => ({
+  const sampleTimes = ['09:15', '10:42', '11:30', '14:05', '15:20', '16:48', '18:10', '19:35'];
+  return raw.map((item, index) => ({
     ...item,
+    appliedTime: sampleTimes[index % sampleTimes.length],
     companyKey: normalizeCompanyName(item.companyName),
     updatedAt: now,
     history: [
-      { status: 'applied', date: `${item.appliedDate}T10:00:00.000Z` },
+      { status: 'applied', date: `${item.appliedDate}T${sampleTimes[index % sampleTimes.length]}:00.000Z` },
       ...(item.status !== 'applied' && item.status !== 'saved'
         ? [{ status: item.status, date: now, note: 'Updated status' }]
         : []),

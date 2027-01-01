@@ -182,6 +182,41 @@ export function getTodayISO(): string {
   return `${y}-${m}-${d}`;
 }
 
+export function getCurrentTimeHHMM(): string {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function formatHoverTimestamp(app: { appliedDate: string; appliedTime?: string; history?: { date: string }[]; updatedAt?: string }): string {
+  const dateLabel = formatShortDate(app.appliedDate);
+  let timeStr = app.appliedTime;
+
+  if (!timeStr) {
+    const fallbackIso = app.history?.[0]?.date || app.updatedAt;
+    if (fallbackIso) {
+      const parsed = new Date(fallbackIso);
+      if (!Number.isNaN(parsed.getTime())) {
+        const hh = String(parsed.getHours()).padStart(2, '0');
+        const mm = String(parsed.getMinutes()).padStart(2, '0');
+        timeStr = `${hh}:${mm}`;
+      }
+    }
+  }
+
+  if (!timeStr) return dateLabel;
+  const [hh, mm] = timeStr.split(':').map(Number);
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return dateLabel;
+  const d = new Date(2000, 0, 1, hh, mm);
+  const formattedTime = d.toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${dateLabel} · ${formattedTime}`;
+}
+
 export function daysUntil(dateStr?: string): number | null {
   if (!dateStr) return null;
   const [y, m, d] = dateStr.split('-').map(Number);

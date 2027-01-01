@@ -5,6 +5,7 @@ import {
   CalendarClock,
   Columns3,
   Copy,
+  Plus,
   Search,
   Table2,
   X,
@@ -44,6 +45,7 @@ interface FilterBarProps {
   filteredCount: number;
   totalCount: number;
   onClearFilters: () => void;
+  onQuickApplyFromSearch: (companyName: string) => void;
 }
 
 export function FilterBar({
@@ -70,6 +72,7 @@ export function FilterBar({
   filteredCount,
   totalCount,
   onClearFilters,
+  onQuickApplyFromSearch,
 }: FilterBarProps) {
   const hasFilters =
     search.trim() !== '' ||
@@ -105,6 +108,20 @@ export function FilterBar({
             </button>
           )}
         </div>
+
+        {search.trim() && (
+          <button
+            type="button"
+            className="btn btn-primary search-apply-btn"
+            onClick={() => onQuickApplyFromSearch(search.trim())}
+            title={`Add a new application for "${search.trim()}"`}
+          >
+            <Plus size={14} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Apply: {search.trim()}
+            </span>
+          </button>
+        )}
 
         <select
           id="sort-select"

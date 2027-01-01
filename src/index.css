@@ -1357,6 +1357,53 @@ a {
   }
 }
 
+/* ---------- Search Quick Apply & Date Hover Tooltip ---------- */
+.search-apply-btn {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.date-hover-wrap {
+  position: relative;
+  display: inline-block;
+  cursor: default;
+  border-bottom: 1px dashed transparent;
+  transition: border-color 0.14s ease;
+}
+
+.date-hover-wrap:hover {
+  border-bottom-color: var(--border-strong);
+}
+
+.date-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(3px);
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: var(--shadow-md);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 20;
+}
+
+.date-hover-wrap:hover .date-tooltip,
+.date-hover-wrap:focus-within .date-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1024px) {
   .stats-grid {

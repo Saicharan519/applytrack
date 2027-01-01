@@ -126,6 +126,7 @@ const CSV_HEADERS = [
   'Source Portal',
   'Status',
   'Applied Date',
+  'Applied Time',
   'Deadline',
   'Resume Version',
   'Referral',
@@ -154,6 +155,7 @@ export function exportToCSV(applications: JobApplication[]): void {
       a.sourcePortal,
       a.status,
       a.appliedDate,
+      a.appliedTime,
       a.deadline,
       a.resumeVersion,
       a.referral,
@@ -275,6 +277,7 @@ export function parseImportFile(text: string, filename: string): {
         companyUrl: item.companyUrl ? String(item.companyUrl).trim() : undefined,
         status: safeStatus(item.status),
         appliedDate: item.appliedDate ? String(item.appliedDate).trim() : getTodayISO(),
+        appliedTime: item.appliedTime ? String(item.appliedTime).trim() : undefined,
         deadline: item.deadline ? String(item.deadline).trim() : undefined,
         resumeVersion: item.resumeVersion ? String(item.resumeVersion).trim() : undefined,
         referral: item.referral ? String(item.referral).trim() : undefined,
@@ -303,6 +306,7 @@ export function parseImportFile(text: string, filename: string): {
   const pIdx = idx(['source portal', 'portal', 'source', 'sourceportal']);
   const sIdx = idx(['status', 'stage']);
   const dIdx = idx(['applied date', 'date', 'applieddate']);
+  const tmIdx = idx(['applied time', 'time', 'appliedtime']);
   const dlIdx = idx(['deadline', 'due date']);
   const resIdx = idx(['resume version', 'resume', 'resumeversion']);
   const refIdx = idx(['referral']);
@@ -333,6 +337,7 @@ export function parseImportFile(text: string, filename: string): {
       sourcePortal,
       status,
       appliedDate: (dIdx >= 0 ? r[dIdx]?.trim() : '') || getTodayISO(),
+      appliedTime: tmIdx >= 0 ? r[tmIdx]?.trim() || undefined : undefined,
       deadline: dlIdx >= 0 ? r[dlIdx]?.trim() || undefined : undefined,
       resumeVersion: resIdx >= 0 ? r[resIdx]?.trim() || undefined : undefined,
       referral: refIdx >= 0 ? r[refIdx]?.trim() || undefined : undefined,

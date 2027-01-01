@@ -18,7 +18,7 @@ import {
   type JobApplication,
   type SortField,
 } from '../types/application';
-import { daysUntil, formatShortDate, safeUrl } from '../lib/normalize';
+import { daysUntil, formatHoverTimestamp, formatShortDate, safeUrl } from '../lib/normalize';
 
 interface TableViewProps {
   applications: JobApplication[];
@@ -166,7 +166,15 @@ export function TableView({
                   </td>
 
                   <td>
-                    <div>{formatShortDate(app.appliedDate)}</div>
+                    <div
+                      className="date-hover-wrap"
+                      title={`Applied: ${formatHoverTimestamp(app)}`}
+                    >
+                      <span>{formatShortDate(app.appliedDate)}</span>
+                      <span className="date-tooltip" role="tooltip">
+                        {formatHoverTimestamp(app)}
+                      </span>
+                    </div>
                     {showDue && due !== null && (
                       <div
                         className={`deadline-chip ${

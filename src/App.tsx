@@ -60,6 +60,7 @@ export default function App() {
   // Modals & toast
   const [modalOpen, setModalOpen] = useState(false);
   const [editingApp, setEditingApp] = useState<JobApplication | null>(null);
+  const [initialCompanyName, setInitialCompanyName] = useState('');
   const [dataModalOpen, setDataModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -165,13 +166,21 @@ export default function App() {
     return list.sort((a, b) => {
       switch (sortBy) {
         case 'appliedDate_desc':
-          return b.appliedDate.localeCompare(a.appliedDate) || b.updatedAt.localeCompare(a.updatedAt);
+          return (
+            b.appliedDate.localeCompare(a.appliedDate) ||
+            a.companyName.localeCompare(b.companyName, undefined, { sensitivity: 'base' }) ||
+            a.role.localeCompare(b.role, undefined, { sensitivity: 'base' })
+          );
         case 'appliedDate_asc':
-          return a.appliedDate.localeCompare(b.appliedDate);
+          return (
+            a.appliedDate.localeCompare(b.appliedDate) ||
+            a.companyName.localeCompare(b.companyName, undefined, { sensitivity: 'base' }) ||
+            a.role.localeCompare(b.role, undefined, { sensitivity: 'base' })
+          );
         case 'company_asc':
-          return a.companyName.localeCompare(b.companyName);
+          return a.companyName.localeCompare(b.companyName, undefined, { sensitivity: 'base' });
         case 'company_desc':
-          return b.companyName.localeCompare(a.companyName);
+          return b.companyName.localeCompare(a.companyName, undefined, { sensitivity: 'base' });
         case 'updatedAt_desc':
           return b.updatedAt.localeCompare(a.updatedAt);
         case 'status':
@@ -397,6 +406,11 @@ export default function App() {
           filteredCount={filteredApps.length}
           totalCount={applications.length}
           onClearFilters={handleClearFilters}
+          onQuickApplyFromSearch={(company) => {
+            setEditingApp(null);
+            setInitialCompanyName(company);
+            setModalOpen(true);
+          }}
         />
 
         {viewMode === 'insights' ? (
@@ -404,10 +418,18 @@ export default function App() {
         ) : filteredApps.length === 0 ? (
           <div className="table-card">
             <div className="empty-state">
-              <h3>{applications.length === 0 ? 'No applications tracked yet' : 'No matching applications'}</h3>
+              <h3>
+                {applications.length === 0
+                  ? 'No applications tracked yet'
+                  : search.trim()
+                  ? `No record found for "${search.trim()}"`
+                  : 'No matching applications'}
+              </h3>
               <p>
                 {applications.length === 0
                   ? 'Click Quick Add (or press N) to log your first internship or fresher job application.'
+                  : search.trim()
+                  ? 'Looks like you have not applied yet — add it right now with the company name pre-filled.'
                   : 'Try adjusting your search or resetting the active filters.'}
               </p>
               <div className="data-actions-row" style={{ marginTop: 6 }}>
@@ -418,6 +440,7 @@ export default function App() {
                       className="btn btn-primary"
                       onClick={() => {
                         setEditingApp(null);
+                        setInitialCompanyName('');
                         setModalOpen(true);
                       }}
                     >
@@ -428,9 +451,24 @@ export default function App() {
                     </button>
                   </>
                 ) : (
-                  <button type="button" className="btn btn-secondary" onClick={handleClearFilters}>
-                    Reset Filters
-                  </button>
+                  <>
+                    {search.trim() && (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => {
+                          setEditingApp(null);
+                          setInitialCompanyName(search.trim());
+                          setModalOpen(true);
+                        }}
+                      >
+                        <Plus size={14} /> Apply: {search.trim()}
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-secondary" onClick={handleClearFilters}>
+                      Reset Filters
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -444,6 +482,7 @@ export default function App() {
             onStatusChange={handleStatusChange}
             onEdit={(app) => {
               setEditingApp(app);
+              setInitialCompanyName('');
               setModalOpen(true);
             }}
             onDelete={handleDelete}
@@ -458,6 +497,7 @@ export default function App() {
             onStatusChange={handleStatusChange}
             onEdit={(app) => {
               setEditingApp(app);
+              setInitialCompanyName('');
               setModalOpen(true);
             }}
             onDelete={handleDelete}
@@ -469,6 +509,7 @@ export default function App() {
             onStatusChange={handleStatusChange}
             onEdit={(app) => {
               setEditingApp(app);
+              setInitialCompanyName('');
               setModalOpen(true);
             }}
           />
@@ -478,13 +519,18 @@ export default function App() {
       {modalOpen && (
         <ApplicationModal
           existing={editingApp}
+          initialCompanyName={initialCompanyName}
           applications={applications}
           portals={portals}
           onAddPortal={handleAddPortal}
-          onSave={handleSaveApplication}
+          onSave={(data, existingId) => {
+            handleSaveApplication(data, existingId);
+            setInitialCompanyName('');
+          }}
           onClose={() => {
             setModalOpen(false);
             setEditingApp(null);
+            setInitialCompanyName('');
           }}
         />
       )}

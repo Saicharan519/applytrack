@@ -42,6 +42,7 @@ export interface JobApplication {
   companyUrl?: string;
   status: ApplicationStatus;
   appliedDate: string; // YYYY-MM-DD
+  appliedTime?: string; // HH:MM (24-hour local time, shown on hover)
   deadline?: string; // YYYY-MM-DD
   resumeVersion?: string;
   referral?: string;

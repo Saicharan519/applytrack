@@ -10,10 +10,17 @@ import {
   type JobType,
   type WorkMode,
 } from '../types/application';
-import { findMatches, formatShortDate, getTodayISO, normalizeCompanyName } from '../lib/normalize';
+import {
+  findMatches,
+  formatShortDate,
+  getCurrentTimeHHMM,
+  getTodayISO,
+  normalizeCompanyName,
+} from '../lib/normalize';
 
 interface ApplicationModalProps {
   existing?: JobApplication | null;
+  initialCompanyName?: string;
   applications: JobApplication[];
   portals: string[];
   onAddPortal: (portal: string) => void;
@@ -23,19 +30,21 @@ interface ApplicationModalProps {
 
 export function ApplicationModal({
   existing,
+  initialCompanyName = '',
   applications,
   portals,
   onAddPortal,
   onSave,
   onClose,
 }: ApplicationModalProps) {
-  const [companyName, setCompanyName] = useState(existing?.companyName || '');
+  const [companyName, setCompanyName] = useState(existing?.companyName || initialCompanyName);
   const [role, setRole] = useState(existing?.role || '');
   const [sourcePortal, setSourcePortal] = useState(existing?.sourcePortal || portals[0] || 'Internshala');
   const [status, setStatus] = useState<ApplicationStatus>(existing?.status || 'applied');
   const [jobType, setJobType] = useState<JobType>(existing?.jobType || 'internship');
   const [workMode, setWorkMode] = useState<WorkMode>(existing?.workMode || 'remote');
   const [appliedDate, setAppliedDate] = useState(existing?.appliedDate || getTodayISO());
+  const [appliedTime, setAppliedTime] = useState(existing?.appliedTime || getCurrentTimeHHMM());
 
   // Collapsible optional fields
   const hasOptionalInitial = Boolean(
@@ -92,6 +101,7 @@ export function ApplicationModal({
         companyUrl: companyUrl.trim() || undefined,
         status,
         appliedDate: appliedDate || getTodayISO(),
+        appliedTime: appliedTime || getCurrentTimeHHMM(),
         deadline: deadline || undefined,
         resumeVersion: resumeVersion.trim() || undefined,
         referral: referral.trim() || undefined,
@@ -304,6 +314,19 @@ export function ApplicationModal({
 
             {showOptional && (
               <div className="form-grid">
+                <div className="form-field">
+                  <label className="form-label" htmlFor="app-time">
+                    Applied Time (shown on hover)
+                  </label>
+                  <input
+                    id="app-time"
+                    type="time"
+                    className="form-input"
+                    value={appliedTime}
+                    onChange={(e) => setAppliedTime(e.target.value)}
+                  />
+                </div>
+
                 <div className="form-field">
                   <label className="form-label" htmlFor="app-location">
                     Location

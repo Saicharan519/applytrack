@@ -9,7 +9,7 @@ import {
   type ApplicationStatus,
   type JobApplication,
 } from '../types/application';
-import { formatShortDate, safeUrl } from '../lib/normalize';
+import { formatHoverTimestamp, formatShortDate, safeUrl } from '../lib/normalize';
 
 interface CompanyViewProps {
   applications: JobApplication[];
@@ -120,7 +120,15 @@ export function CompanyView({ applications, onStatusChange, onEdit, onDelete }: 
                         <div>
                           <div className="role-title">{app.role}</div>
                           <div className="role-meta">
-                            <span>{formatShortDate(app.appliedDate)}</span>
+                            <span
+                              className="date-hover-wrap"
+                              title={`Applied: ${formatHoverTimestamp(app)}`}
+                            >
+                              {formatShortDate(app.appliedDate)}
+                              <span className="date-tooltip" role="tooltip">
+                                {formatHoverTimestamp(app)}
+                              </span>
+                            </span>
                             <span>·</span>
                             <span>via {app.sourcePortal}</span>
                             <span>·</span>
