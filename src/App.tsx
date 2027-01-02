@@ -3,6 +3,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   CheckCircle2,
   Database,
+  Link2,
   LogIn,
   LogOut,
   Moon,
@@ -12,10 +13,12 @@ import {
 import appIcon from './assets/icon128.png';
 import {
   DEFAULT_PORTALS,
+  DEFAULT_PROFILE_LINKS,
   STATUS_MAP,
   type ApplicationStatus,
   type JobApplication,
   type JobType,
+  type ProfileLinks,
   type SortField,
   type ViewMode,
   type WorkMode,
@@ -45,6 +48,7 @@ import { KanbanView } from './components/KanbanView';
 import { InsightsView } from './components/InsightsView';
 import { ApplicationModal } from './components/ApplicationModal';
 import { DataToolsModal } from './components/DataToolsModal';
+import { ProfileLinksModal } from './components/ProfileLinksModal';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -54,6 +58,7 @@ export default function App() {
 
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [portals, setPortals] = useState<string[]>([...DEFAULT_PORTALS]);
+  const [profileLinks, setProfileLinks] = useState<ProfileLinks>({ ...DEFAULT_PROFILE_LINKS });
   const [theme, setTheme] = useState<ThemeMode>('light');
   const [syncLoading, setSyncLoading] = useState(false);
 
@@ -73,6 +78,7 @@ export default function App() {
   const [editingApp, setEditingApp] = useState<JobApplication | null>(null);
   const [initialCompanyName, setInitialCompanyName] = useState('');
   const [dataModalOpen, setDataModalOpen] = useState(false);
+  const [linksModalOpen, setLinksModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -94,6 +100,7 @@ export default function App() {
       if (!nextUser) {
         setApplications([]);
         setPortals([...DEFAULT_PORTALS]);
+        setProfileLinks({ ...DEFAULT_PROFILE_LINKS });
         setSyncLoading(false);
         return;
       }
@@ -117,6 +124,7 @@ export default function App() {
       unsubPrefs = subscribeUserPrefs(nextUser.uid, (prefs) => {
         setPortals(mergeUniquePortals(DEFAULT_PORTALS, prefs.portals));
         setTheme(prefs.theme);
+        setProfileLinks(prefs.profileLinks);
       });
     });
 
@@ -146,10 +154,11 @@ export default function App() {
         setEditingApp(null);
         setInitialCompanyName('');
         setDataModalOpen(false);
+        setLinksModalOpen(false);
         return;
       }
 
-      if (isTyping || modalOpen || dataModalOpen) return;
+      if (isTyping || modalOpen || dataModalOpen || linksModalOpen) return;
 
       if (e.key === '/') {
         e.preventDefault();
@@ -163,7 +172,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [modalOpen, dataModalOpen]);
+  }, [modalOpen, dataModalOpen, linksModalOpen]);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -302,7 +311,7 @@ export default function App() {
     const updatedPortals = mergeUniquePortals(portals, [data.sourcePortal]);
     if (updatedPortals.length !== portals.length) {
       setPortals(updatedPortals);
-      void saveUserPrefsDoc(activeUser.uid, updatedPortals, theme);
+      void saveUserPrefsDoc(activeUser.uid, updatedPortals, theme, profileLinks);
     }
 
     try {
@@ -377,7 +386,7 @@ export default function App() {
     setPortals(nextPortals);
     if (user) {
       try {
-        await saveUserPrefsDoc(user.uid, nextPortals, theme);
+        await saveUserPrefsDoc(user.uid, nextPortals, theme, profileLinks);
       } catch {
         // Error already logged
       }
@@ -389,10 +398,23 @@ export default function App() {
     setTheme(nextTheme);
     if (user) {
       try {
-        await saveUserPrefsDoc(user.uid, portals, nextTheme);
+        await saveUserPrefsDoc(user.uid, portals, nextTheme, profileLinks);
       } catch {
         // Error already logged
       }
+    }
+  }
+
+  async function handleSaveProfileLinks(nextLinks: ProfileLinks) {
+    const activeUser = await ensureSignedIn();
+    if (!activeUser) return;
+    setProfileLinks(nextLinks);
+    try {
+      await saveUserPrefsDoc(activeUser.uid, portals, theme, nextLinks);
+      setLinksModalOpen(false);
+      showToast('Profile links saved & synced');
+    } catch {
+      showToast('Failed to save profile links.');
     }
   }
 
@@ -413,7 +435,7 @@ export default function App() {
       if (newPortals.length > 0) {
         const merged = mergeUniquePortals(portals, newPortals);
         setPortals(merged);
-        await saveUserPrefsDoc(activeUser.uid, merged, theme);
+        await saveUserPrefsDoc(activeUser.uid, merged, theme, profileLinks);
       }
       await batchSaveApplications(activeUser.uid, newApps);
       showToast(`Imported ${newApps.length} application${newApps.length === 1 ? '' : 's'}`);
@@ -463,6 +485,16 @@ export default function App() {
           </div>
 
           <div className="header-actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setLinksModalOpen(true)}
+              title="Edit LinkedIn, GitHub, LeetCode & Portfolio quick-copy links"
+            >
+              <Link2 size={14} />
+              <span>Links</span>
+            </button>
+
             <button
               type="button"
               className="btn btn-secondary"
@@ -744,6 +776,14 @@ export default function App() {
           onLoadSample={() => void handleLoadSample()}
           onClearAll={() => void handleClearAll()}
           onClose={() => setDataModalOpen(false)}
+        />
+      )}
+
+      {linksModalOpen && (
+        <ProfileLinksModal
+          links={profileLinks}
+          onSave={(next) => void handleSaveProfileLinks(next)}
+          onClose={() => setLinksModalOpen(false)}
         />
       )}
 

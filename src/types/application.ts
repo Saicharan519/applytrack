@@ -92,6 +92,20 @@ export const WORK_MODE_LABELS: Record<WorkMode, string> = {
   onsite: 'Onsite',
 };
 
+export interface ProfileLinks {
+  linkedin: string;
+  github: string;
+  leetcode: string;
+  portfolio: string;
+}
+
+export const DEFAULT_PROFILE_LINKS: ProfileLinks = {
+  linkedin: 'https://www.linkedin.com/in/sai-charan-kukkala-447a822bb/',
+  github: 'https://github.com/Saicharan519',
+  leetcode: 'https://leetcode.com/u/Saicharan237/',
+  portfolio: 'https://portfolio-drab-xi-bp5relor0h.vercel.app/',
+};
+
 export const DEFAULT_PORTALS: string[] = [
   'Hiredoor',
   'CareerLift',

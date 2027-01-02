@@ -5,6 +5,7 @@
     AUTH: 'at_auth',
     APPS: 'at_apps',
     PORTALS: 'at_portals',
+    PROFILE_LINKS: 'at_profile_links',
     WIDGET: 'at_widget',
   };
 
@@ -174,6 +175,8 @@
     auth: null,
     apps: [],
     portals: [...APPLYTRACK_CONFIG.DEFAULT_PORTALS],
+    profileLinks: { ...APPLYTRACK_CONFIG.DEFAULT_PROFILE_LINKS },
+    copiedKey: null,
     widget: {
       enabled: true,
       open: false,
@@ -487,11 +490,50 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 7px 14px 7px 11px;
+      gap: 6px;
+      padding: 6px 14px 6px 10px;
       border-top: 1px solid #e5e9ef;
       background: #f9fafb;
       font-size: 11px;
       color: #6b7280;
+    }
+    .at-footer-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .at-copy-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .at-copy-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #4b5563;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .at-copy-btn:hover {
+      background: #e6f6f4;
+      border-color: #b4e6df;
+      color: #0f766e;
+    }
+    .at-copy-btn.copied {
+      background: #e8f8ee;
+      border-color: #b8e8ca;
+      color: #15803d;
+    }
+    .at-copy-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
     }
     .at-link { border: none; background: transparent; color: #0f766e; font-weight: 600; cursor: pointer; font-size: 11px; padding: 0; }
     .at-link:hover { text-decoration: underline; }
@@ -868,6 +910,43 @@
          </div>`
       : '';
 
+    const LINK_ICONS = [
+      {
+        key: 'linkedin',
+        label: 'LinkedIn',
+        svg: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z"/></svg>',
+      },
+      {
+        key: 'github',
+        label: 'GitHub',
+        svg: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2A10 10 0 0 0 2 12C2 16.42 4.87 20.17 8.84 21.5C9.34 21.58 9.5 21.27 9.5 21V19.31C6.73 19.91 6.14 17.97 6.14 17.97C5.68 16.81 5.03 16.5 5.03 16.5C4.12 15.88 5.1 15.9 5.1 15.9C6.1 15.97 6.63 16.93 6.63 16.93C7.5 18.45 8.97 18 9.54 17.76C9.63 17.11 9.89 16.67 10.17 16.42C7.95 16.17 5.62 15.31 5.62 11.5C5.62 10.39 6 9.5 6.65 8.79C6.55 8.54 6.2 7.5 6.75 6.15C6.75 6.15 7.59 5.88 9.5 7.17C10.29 6.95 11.15 6.84 12 6.84C12.85 6.84 13.71 6.95 14.5 7.17C16.41 5.88 17.25 6.15 17.25 6.15C17.8 7.5 17.45 8.54 17.35 8.79C18 9.5 18.38 10.39 18.38 11.5C18.38 15.32 16.04 16.16 13.81 16.41C14.17 16.72 14.5 17.33 14.5 18.26V21C14.5 21.27 14.66 21.59 15.17 21.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2Z"/></svg>',
+      },
+      {
+        key: 'leetcode',
+        label: 'LeetCode',
+        svg: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M13.483 0a1.374 1.374 0 0 0-.961.438L7.116 6.226l-3.854 4.126a5.266 5.266 0 0 0-1.209 2.104 5.35 5.35 0 0 0-.125.513 5.527 5.527 0 0 0 .062 2.362 5.83 5.83 0 0 0 .349 1.017 5.938 5.938 0 0 0 1.271 1.818l4.277 4.193.039.038c2.248 2.165 5.852 2.133 8.063-.074l2.396-2.392c.54-.54.54-1.414.003-1.955a1.378 1.378 0 0 0-1.951-.003l-2.396 2.392a3.021 3.021 0 0 1-4.205.038l-.02-.019-4.276-4.193c-.652-.64-.972-1.469-.948-2.263a2.68 2.68 0 0 1 .066-.523 2.545 2.545 0 0 1 .619-1.164L9.13 8.114c1.058-1.134 3.204-1.27 4.43-.278l3.501 2.831c.593.48 1.461.387 1.94-.207a1.384 1.384 0 0 0-.207-1.943l-3.5-2.831c-.8-.647-1.766-1.045-2.774-1.202l2.015-2.158A1.384 1.384 0 0 0 13.483 0zm-2.866 12.815a1.38 1.38 0 0 0-1.38 1.382 1.38 1.38 0 0 0 1.38 1.382H20.79a1.38 1.38 0 0 0 1.38-1.382 1.38 1.38 0 0 0-1.38-1.382z"/></svg>',
+      },
+      {
+        key: 'portfolio',
+        label: 'Portfolio',
+        svg: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>',
+      },
+    ];
+    const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+    const copyButtonsHtml = LINK_ICONS.map(({ key, label, svg }) => {
+      const url = (state.profileLinks && state.profileLinks[key]) || '';
+      const isCopied = state.copiedKey === key;
+      return `<button
+        type="button"
+        class="at-copy-btn ${isCopied ? 'copied' : ''}"
+        data-copy-key="${key}"
+        data-copy-label="${label}"
+        title="${url ? `Copy ${label} URL` : `${label} URL not set`}"
+        aria-label="Copy ${label} URL"
+        ${url ? '' : 'disabled'}
+      >${isCopied ? CHECK_SVG : svg}</button>`;
+    }).join('');
+
     root.innerHTML = `
       <div class="${cardClass}" id="at-card" style="${cardStyle}">
         <div class="at-header" id="at-header">
@@ -883,9 +962,11 @@
           ${bodyHtml}
         </div>
         <div class="at-footer">
-          <span>${signedIn ? `${state.apps.length} synced` : 'Not signed in'}</span>
-          <div style="display:flex;gap:8px">
-            <button class="at-link" id="at-open-app">Open App ↗</button>
+          <div class="at-copy-group" aria-label="Quick copy profile links">
+            ${copyButtonsHtml}
+          </div>
+          <div class="at-footer-right">
+            <button class="at-link" id="at-open-app" title="${signedIn ? `${state.apps.length} synced` : 'Open ApplyTrack'}">Open App ↗</button>
             ${signedIn ? `<button class="at-link" id="at-signout">Sign out</button>` : ''}
           </div>
         </div>
@@ -903,6 +984,44 @@
     shadow.getElementById('at-open-app')?.addEventListener('click', () => chrome.runtime.sendMessage({ type: 'OPEN_APP_TAB' }));
     shadow.getElementById('at-connect-btn')?.addEventListener('click', () => chrome.runtime.sendMessage({ type: 'OPEN_AUTH_TAB' }));
     shadow.getElementById('at-signout')?.addEventListener('click', () => chrome.runtime.sendMessage({ type: 'SIGN_OUT' }));
+
+    shadow.querySelectorAll('.at-copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const key = btn.getAttribute('data-copy-key');
+        const label = btn.getAttribute('data-copy-label') || key;
+        const url = key && state.profileLinks ? state.profileLinks[key] : '';
+        if (!url) return;
+        let ok = false;
+        try {
+          await navigator.clipboard.writeText(url);
+          ok = true;
+        } catch {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            ta.style.cssText = 'position:fixed;opacity:0;top:-9999px;';
+            document.body.appendChild(ta);
+            ta.select();
+            ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch {
+            ok = false;
+          }
+        }
+        if (ok) {
+          state.copiedKey = key;
+          showToast(`Copied ${label}!`);
+          setTimeout(() => {
+            if (state.copiedKey === key) {
+              state.copiedKey = null;
+              render();
+            }
+          }, 1500);
+        } else {
+          showToast(`Could not copy ${label}`);
+        }
+      });
+    });
 
     shadow.getElementById('at-sync-btn')?.addEventListener('click', () => {
       state.syncing = true;
@@ -1039,13 +1158,16 @@
 
   // Load initial state & listen for live changes across all tabs
   chrome.storage.local.get(
-    [STORAGE_KEYS.AUTH, STORAGE_KEYS.APPS, STORAGE_KEYS.PORTALS, STORAGE_KEYS.WIDGET],
+    [STORAGE_KEYS.AUTH, STORAGE_KEYS.APPS, STORAGE_KEYS.PORTALS, STORAGE_KEYS.PROFILE_LINKS, STORAGE_KEYS.WIDGET],
     (data) => {
       state.auth = data[STORAGE_KEYS.AUTH] || null;
       state.apps = Array.isArray(data[STORAGE_KEYS.APPS]) ? data[STORAGE_KEYS.APPS] : [];
       state.portals = Array.isArray(data[STORAGE_KEYS.PORTALS]) && data[STORAGE_KEYS.PORTALS].length
         ? data[STORAGE_KEYS.PORTALS]
         : [...APPLYTRACK_CONFIG.DEFAULT_PORTALS];
+      state.profileLinks = data[STORAGE_KEYS.PROFILE_LINKS]
+        ? { ...APPLYTRACK_CONFIG.DEFAULT_PROFILE_LINKS, ...data[STORAGE_KEYS.PROFILE_LINKS] }
+        : { ...APPLYTRACK_CONFIG.DEFAULT_PROFILE_LINKS };
       if (data[STORAGE_KEYS.WIDGET]) {
         state.widget = { ...state.widget, ...data[STORAGE_KEYS.WIDGET] };
       }
@@ -1058,6 +1180,11 @@
     if (changes[STORAGE_KEYS.AUTH]) state.auth = changes[STORAGE_KEYS.AUTH].newValue || null;
     if (changes[STORAGE_KEYS.APPS]) state.apps = Array.isArray(changes[STORAGE_KEYS.APPS].newValue) ? changes[STORAGE_KEYS.APPS].newValue : [];
     if (changes[STORAGE_KEYS.PORTALS]) state.portals = changes[STORAGE_KEYS.PORTALS].newValue || [...APPLYTRACK_CONFIG.DEFAULT_PORTALS];
+    if (changes[STORAGE_KEYS.PROFILE_LINKS]) {
+      state.profileLinks = changes[STORAGE_KEYS.PROFILE_LINKS].newValue
+        ? { ...APPLYTRACK_CONFIG.DEFAULT_PROFILE_LINKS, ...changes[STORAGE_KEYS.PROFILE_LINKS].newValue }
+        : { ...APPLYTRACK_CONFIG.DEFAULT_PROFILE_LINKS };
+    }
     if (changes[STORAGE_KEYS.WIDGET]) state.widget = { ...state.widget, ...(changes[STORAGE_KEYS.WIDGET].newValue || {}) };
     render();
   });

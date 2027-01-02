@@ -8,6 +8,12 @@ const APPLYTRACK_CONFIG = {
   PROJECT_ID: 'earnest-song-13zd3',
   DATABASE_ID: 'applytrack-db',
   API_KEY: 'AIzaSyA-9-EaDZ47RDkCvJaSsIdiw4-dwEXyEQ4',
+  DEFAULT_PROFILE_LINKS: {
+    linkedin: 'https://www.linkedin.com/in/sai-charan-kukkala-447a822bb/',
+    github: 'https://github.com/Saicharan519',
+    leetcode: 'https://leetcode.com/u/Saicharan237/',
+    portfolio: 'https://portfolio-drab-xi-bp5relor0h.vercel.app/',
+  },
   DEFAULT_PORTALS: [
     'Hiredoor',
     'CareerLift',

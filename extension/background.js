@@ -4,6 +4,7 @@ const STORAGE_KEYS = {
   AUTH: 'at_auth',
   APPS: 'at_apps',
   PORTALS: 'at_portals',
+  PROFILE_LINKS: 'at_profile_links',
   WIDGET: 'at_widget',
   LAST_SYNC: 'at_last_sync',
 };
@@ -162,8 +163,9 @@ async function syncApplicationsFromCloud() {
       );
     });
 
-  // Also fetch custom portals from user_prefs
+  // Also fetch custom portals and profile links from user_prefs
   let portals = [...APPLYTRACK_CONFIG.DEFAULT_PORTALS];
+  let profileLinks = { ...APPLYTRACK_CONFIG.DEFAULT_PROFILE_LINKS };
   try {
     const prefsRes = await fetch(`${firestoreBaseUrl()}/user_prefs/${encodeURIComponent(auth.uid)}`, {
       headers: { Authorization: `Bearer ${auth.idToken}` },
@@ -182,6 +184,14 @@ async function syncApplicationsFromCloud() {
           }
         }
       }
+      if (prefs.profileLinks && typeof prefs.profileLinks === 'object') {
+        profileLinks = {
+          linkedin: typeof prefs.profileLinks.linkedin === 'string' ? prefs.profileLinks.linkedin : profileLinks.linkedin,
+          github: typeof prefs.profileLinks.github === 'string' ? prefs.profileLinks.github : profileLinks.github,
+          leetcode: typeof prefs.profileLinks.leetcode === 'string' ? prefs.profileLinks.leetcode : profileLinks.leetcode,
+          portfolio: typeof prefs.profileLinks.portfolio === 'string' ? prefs.profileLinks.portfolio : profileLinks.portfolio,
+        };
+      }
     }
   } catch {
     // Non-critical
@@ -190,10 +200,11 @@ async function syncApplicationsFromCloud() {
   await chrome.storage.local.set({
     [STORAGE_KEYS.APPS]: apps,
     [STORAGE_KEYS.PORTALS]: portals,
+    [STORAGE_KEYS.PROFILE_LINKS]: profileLinks,
     [STORAGE_KEYS.LAST_SYNC]: Date.now(),
   });
 
-  return { apps, portals };
+  return { apps, portals, profileLinks };
 }
 
 async function saveApplicationToCloud(appPayload) {

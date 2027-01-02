@@ -9,7 +9,12 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { DEFAULT_PORTALS, type JobApplication } from '../types/application';
+import {
+  DEFAULT_PORTALS,
+  DEFAULT_PROFILE_LINKS,
+  type JobApplication,
+  type ProfileLinks,
+} from '../types/application';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type { ThemeMode } from './storage';
 
@@ -22,6 +27,15 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<strin
     if (v !== undefined) out[k] = v;
   }
   return out;
+}
+
+function normalizeProfileLinks(raw?: Partial<ProfileLinks>): ProfileLinks {
+  return {
+    linkedin: typeof raw?.linkedin === 'string' ? raw.linkedin : DEFAULT_PROFILE_LINKS.linkedin,
+    github: typeof raw?.github === 'string' ? raw.github : DEFAULT_PROFILE_LINKS.github,
+    leetcode: typeof raw?.leetcode === 'string' ? raw.leetcode : DEFAULT_PROFILE_LINKS.leetcode,
+    portfolio: typeof raw?.portfolio === 'string' ? raw.portfolio : DEFAULT_PROFILE_LINKS.portfolio,
+  };
 }
 
 export function subscribeApplications(
@@ -55,20 +69,29 @@ export function subscribeApplications(
 
 export function subscribeUserPrefs(
   userId: string,
-  onData: (prefs: { portals: string[]; theme: ThemeMode }) => void
+  onData: (prefs: { portals: string[]; theme: ThemeMode; profileLinks: ProfileLinks }) => void
 ): Unsubscribe {
   const ref = doc(db, PREFS_COL, userId);
   return onSnapshot(
     ref,
     (snap) => {
       if (!snap.exists()) {
-        onData({ portals: [...DEFAULT_PORTALS], theme: 'light' });
+        onData({
+          portals: [...DEFAULT_PORTALS],
+          theme: 'light',
+          profileLinks: { ...DEFAULT_PROFILE_LINKS },
+        });
         return;
       }
-      const data = snap.data() as { portals?: string[]; theme?: ThemeMode };
+      const data = snap.data() as {
+        portals?: string[];
+        theme?: ThemeMode;
+        profileLinks?: Partial<ProfileLinks>;
+      };
       onData({
         portals: Array.isArray(data.portals) && data.portals.length > 0 ? data.portals : [...DEFAULT_PORTALS],
         theme: data.theme === 'dark' ? 'dark' : 'light',
+        profileLinks: normalizeProfileLinks(data.profileLinks),
       });
     },
     (err) => {
@@ -110,7 +133,8 @@ export async function deleteApplicationDoc(appId: string): Promise<void> {
 export async function saveUserPrefsDoc(
   userId: string,
   portals: string[],
-  theme: ThemeMode
+  theme: ThemeMode,
+  profileLinks: ProfileLinks = DEFAULT_PROFILE_LINKS
 ): Promise<void> {
   const path = `${PREFS_COL}/${userId}`;
   try {
@@ -118,6 +142,12 @@ export async function saveUserPrefsDoc(
       ownerId: userId,
       portals: portals.slice(0, 60),
       theme,
+      profileLinks: {
+        linkedin: profileLinks.linkedin.trim().slice(0, 2048),
+        github: profileLinks.github.trim().slice(0, 2048),
+        leetcode: profileLinks.leetcode.trim().slice(0, 2048),
+        portfolio: profileLinks.portfolio.trim().slice(0, 2048),
+      },
       updatedAt: new Date().toISOString(),
     });
   } catch (err) {
