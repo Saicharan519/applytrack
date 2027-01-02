@@ -39,7 +39,7 @@ import {
   subscribeUserPrefs,
 } from './lib/firestoreStore';
 import { createSampleApplications } from './lib/sampleData';
-import { daysUntil } from './lib/normalize';
+import { daysUntil, getTodayISO } from './lib/normalize';
 import { StatsStrip } from './components/StatsStrip';
 import { FilterBar } from './components/FilterBar';
 import { TableView } from './components/TableView';
@@ -71,6 +71,7 @@ export default function App() {
   const [typeFilter, setTypeFilter] = useState<JobType | 'all'>('all');
   const [modeFilter, setModeFilter] = useState<WorkMode | 'all'>('all');
   const [multiApplyOnly, setMultiApplyOnly] = useState(false);
+  const [todayOnly, setTodayOnly] = useState(false);
   const [deadlinesOnly, setDeadlinesOnly] = useState(false);
 
   // Modals & toast
@@ -228,6 +229,7 @@ export default function App() {
       if (typeFilter !== 'all' && app.jobType !== typeFilter) return false;
       if (modeFilter !== 'all' && app.workMode !== modeFilter) return false;
       if (multiApplyOnly && (companyCounts.get(app.companyKey) || 0) < 2) return false;
+      if (todayOnly && app.appliedDate !== getTodayISO()) return false;
       if (deadlinesOnly) {
         if (!app.deadline) return false;
         if (app.status === 'rejected' || app.status === 'withdrawn' || app.status === 'offer') return false;
@@ -296,6 +298,7 @@ export default function App() {
     typeFilter,
     modeFilter,
     multiApplyOnly,
+    todayOnly,
     deadlinesOnly,
     companyCounts,
   ]);
@@ -425,6 +428,7 @@ export default function App() {
     setTypeFilter('all');
     setModeFilter('all');
     setMultiApplyOnly(false);
+    setTodayOnly(false);
     setDeadlinesOnly(false);
   }
 
@@ -593,8 +597,8 @@ export default function App() {
 
         <StatsStrip
           applications={applications}
-          multiApplyOnly={multiApplyOnly}
-          onToggleMultiApply={() => setMultiApplyOnly((v) => !v)}
+          todayOnly={todayOnly}
+          onToggleTodayOnly={() => setTodayOnly((v) => !v)}
           deadlinesOnly={deadlinesOnly}
           onToggleDeadlines={() => setDeadlinesOnly((v) => !v)}
         />
