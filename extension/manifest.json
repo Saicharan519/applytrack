@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ApplyTrack — Floating Job Tracker",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Movable floating widget over every website to check duplicates and save internship & fresher job applications directly to your ApplyTrack cloud database.",
   "permissions": ["storage", "commands", "activeTab"],
   "host_permissions": [

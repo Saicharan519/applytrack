@@ -134,22 +134,25 @@ export async function saveUserPrefsDoc(
   userId: string,
   portals: string[],
   theme: ThemeMode,
-  profileLinks: ProfileLinks = DEFAULT_PROFILE_LINKS
+  profileLinks?: ProfileLinks
 ): Promise<void> {
   const path = `${PREFS_COL}/${userId}`;
+  const payload: Record<string, unknown> = {
+    ownerId: userId,
+    portals: portals.slice(0, 60),
+    theme,
+    updatedAt: new Date().toISOString(),
+  };
+  if (profileLinks) {
+    payload.profileLinks = {
+      linkedin: profileLinks.linkedin.trim().slice(0, 2048),
+      github: profileLinks.github.trim().slice(0, 2048),
+      leetcode: profileLinks.leetcode.trim().slice(0, 2048),
+      portfolio: profileLinks.portfolio.trim().slice(0, 2048),
+    };
+  }
   try {
-    await setDoc(doc(db, PREFS_COL, userId), {
-      ownerId: userId,
-      portals: portals.slice(0, 60),
-      theme,
-      profileLinks: {
-        linkedin: profileLinks.linkedin.trim().slice(0, 2048),
-        github: profileLinks.github.trim().slice(0, 2048),
-        leetcode: profileLinks.leetcode.trim().slice(0, 2048),
-        portfolio: profileLinks.portfolio.trim().slice(0, 2048),
-      },
-      updatedAt: new Date().toISOString(),
-    });
+    await setDoc(doc(db, PREFS_COL, userId), payload, { merge: true });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }

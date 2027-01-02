@@ -100,10 +100,10 @@ export interface ProfileLinks {
 }
 
 export const DEFAULT_PROFILE_LINKS: ProfileLinks = {
-  linkedin: 'https://www.linkedin.com/in/sai-charan-kukkala-447a822bb/',
-  github: 'https://github.com/Saicharan519',
-  leetcode: 'https://leetcode.com/u/Saicharan237/',
-  portfolio: 'https://portfolio-drab-xi-bp5relor0h.vercel.app/',
+  linkedin: '',
+  github: '',
+  leetcode: '',
+  portfolio: '',
 };
 
 export const DEFAULT_PORTALS: string[] = [

@@ -314,7 +314,7 @@ export default function App() {
     const updatedPortals = mergeUniquePortals(portals, [data.sourcePortal]);
     if (updatedPortals.length !== portals.length) {
       setPortals(updatedPortals);
-      void saveUserPrefsDoc(activeUser.uid, updatedPortals, theme, profileLinks);
+      void saveUserPrefsDoc(activeUser.uid, updatedPortals, theme);
     }
 
     try {
@@ -389,7 +389,7 @@ export default function App() {
     setPortals(nextPortals);
     if (user) {
       try {
-        await saveUserPrefsDoc(user.uid, nextPortals, theme, profileLinks);
+        await saveUserPrefsDoc(user.uid, nextPortals, theme);
       } catch {
         // Error already logged
       }
@@ -401,7 +401,7 @@ export default function App() {
     setTheme(nextTheme);
     if (user) {
       try {
-        await saveUserPrefsDoc(user.uid, portals, nextTheme, profileLinks);
+        await saveUserPrefsDoc(user.uid, portals, nextTheme);
       } catch {
         // Error already logged
       }
@@ -439,7 +439,7 @@ export default function App() {
       if (newPortals.length > 0) {
         const merged = mergeUniquePortals(portals, newPortals);
         setPortals(merged);
-        await saveUserPrefsDoc(activeUser.uid, merged, theme, profileLinks);
+        await saveUserPrefsDoc(activeUser.uid, merged, theme);
       }
       await batchSaveApplications(activeUser.uid, newApps);
       showToast(`Imported ${newApps.length} application${newApps.length === 1 ? '' : 's'}`);
